@@ -5,6 +5,7 @@ SecureNotes: a tiny notes app with users and an admin.
 WARNING: This application contains deliberate security flaws for teaching.
 Run it only on your own computer (localhost). Never deploy it or put real data in it.
 Your job in Track B: find the problems, fix them, and document what you did.
+(Milestone 2: AuthN, Argon2id & RBAC)
 """
 import hashlib
 import sqlite3
