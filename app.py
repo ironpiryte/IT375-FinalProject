@@ -10,6 +10,7 @@ Your job in Track B: find the problems, fix them, and document what you did.
 # 2.1 Add imports to start using hash and salt for password storage.
 # 2.2 Paramaterize SQL queries to prevent SQL injection. add UNIQUE constraint to username column in users table.
 # 2.3 Add Session hardening and env Secret Key
+# 2.4 Add RBAC, Ownership scopeing and checks, prevent privilege escalation.
 import os
 import secrets
 import sqlite3
@@ -17,7 +18,8 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from datetime import timedelta
 from dotenv import load_dotenv
-from flask import Flask, request, session, redirect, render_template_string, g
+from functools import wraps
+from flask import Flask, abort, request, session, redirect, render_template_string, g
 
 app = Flask(__name__)
 load_dotenv()
@@ -76,12 +78,34 @@ def init_db():
     db.close()
 
 
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if "uid" not in session:
+            return redirect("/login")
+        return f(*args, **kwargs)
+    return decorated
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if "uid" not in session:
+            return redirect("/login")
+        if session.get("role") != "admin":
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated
+
+
+# Hide Admin link from non-admin users and prevent access to /admin route for non-admin users.
 PAGE = """
 <!doctype html><title>SecureNotes</title>
 <h1>SecureNotes</h1>
-<p>{% if session.get('user') %}Logged in as {{ session['user'] }} |
+<p>{% if session.get('user') %}Logged in as {{ session['user'] }} ({{ session['role'] }}) |
 <a href="/notes">My notes</a> | <a href="/search">Search</a> |
-<a href="/admin">Admin</a> | <a href="/logout">Logout</a>
+{% if session.get('role') == 'admin' %}<a href="/admin">Admin</a> | {% endif %}
+<a href="/logout">Logout</a>
 {% else %}<a href="/login">Login</a> | <a href="/register">Register</a>{% endif %}</p><hr>
 {{ body|safe }}
 """
@@ -95,13 +119,17 @@ def page(body):
 def index():
     return page("<p>Welcome to SecureNotes.</p>")
 
-
+# Prevent vertical privilege escalation by ensuring that users can only access their own notes 
+# and not those of other users. Implement role-based access control (RBAC) to restrict access 
+# to certain routes based on user roles (e.g., admin vs. regular user).
+# admins should be able to create other admin users with in the app, but regular users should 
+# not be able to escalate their privileges to admin.
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
         u = request.form["username"]
         p = request.form["password"]
-        role = request.form.get("role", "user")
+        role = "user"  # Enforced server-side; ignores any client-supplied role
         h = ph.hash(p)
         db = get_db()
         try:
@@ -153,8 +181,9 @@ def logout():
     session.clear()
     return redirect("/")
 
-
+# Enforce ownership checks to ensure that users can only view and manage their own notes.
 @app.route("/notes", methods=["GET", "POST"])
+@login_required
 def notes():
     if "uid" not in session:
         return redirect("/login")
@@ -171,21 +200,30 @@ def notes():
 
 
 @app.route("/note/<int:note_id>")
+@login_required
 def note(note_id):
     if "uid" not in session:
         return redirect("/login")
-    r = get_db().execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
+    # Scope query to owner_id; return 404 (not 403) so existence of other notes isn't leaked
+    r = get_db().execute(
+        "SELECT * FROM notes WHERE id = ? AND owner_id = ?",
+        (note_id, session["uid"]),
+    ).fetchone()
+    if r is None:
+        abort(404)
     return page(f"<h2>{r['title']}</h2><p>{r['body']}</p>")
 
 
 @app.route("/search")
+@login_required
 def search():
     q = request.args.get("q", "")
     results = ""
     if q:
+        # Scope query to owner_id; return 404 (not 403) so existence of other notes isn't leaked
         rows = get_db().execute(
-                "SELECT title FROM notes WHERE title LIKE ?",
-                (f"%{q}%",),
+                "SELECT title FROM notes WHERE title LIKE ? AND owner_id = ?",
+                (f"%{q}%", session["uid"]),
             ).fetchall()
         results = "".join(f"<li>{r['title']}</li>" for r in rows)
         results = f"<p>Results for {q}:</p><ul>{results}</ul>"
@@ -193,10 +231,16 @@ def search():
 
 
 @app.route("/admin")
+@admin_required
 def admin():
-    users = get_db().execute("SELECT * FROM users").fetchall()
-    rows = "".join(f"<tr><td>{u['id']}</td><td>{u['username']}</td><td>{u['password']}</td>"
-                   f"<td>{u['role']}</td><td>{u['ssn']}</td></tr>" for u in users)
+    # Never select or display password hashes
+    users = get_db().execute("SELECT id, username, role, ssn FROM users").fetchall()
+    rows = "".join(f"<tr>\
+                        <td>{u['id']}</td>\
+                        <td>{u['username']}</td>\
+                        <td>{u['role']}</td>\
+                        <td>{u['ssn']}</td>\
+                    </tr>" for u in users)
     return page(f"<h2>Admin: all users</h2><table border=1>{rows}</table>")
 
 if __name__ == "__main__":
