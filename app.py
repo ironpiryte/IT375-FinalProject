@@ -7,14 +7,17 @@ Run it only on your own computer (localhost). Never deploy it or put real data i
 Your job in Track B: find the problems, fix them, and document what you did.
 (Milestone 2: AuthN, Argon2id & RBAC)
 """
-import hashlib
+# 2.1 Add imports to start using hash and salt for password storage.
+import os
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 import sqlite3
 from flask import Flask, request, session, redirect, render_template_string, g
 
 app = Flask(__name__)
 app.secret_key = "secret123"
 DB = "securenotes.db"
-
+ph = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=4)
 
 def get_db():
     if "db" not in g:
@@ -41,11 +44,10 @@ def init_db():
         CREATE TABLE notes (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, body TEXT);
         """
     )
-    md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
     db.execute("INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
-               ("admin", md5("admin123"), "admin", "000-00-0001"))
+               ("admin", ph.hash("admin123"), "admin", "000-00-0001"))
     db.execute("INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
-               ("alice", md5("password1"), "user", "000-00-0002"))
+               ("alice", ph.hash("password1"), "user", "000-00-0002"))
     db.execute("INSERT INTO notes (owner_id, title, body) VALUES (2, 'Welcome', 'My first note')")
     db.execute("INSERT INTO notes (owner_id, title, body) VALUES (1, 'Admin only', 'Backup code: 7731')")
     db.commit()
@@ -78,7 +80,7 @@ def register():
         u = request.form["username"]
         p = request.form["password"]
         role = request.form.get("role", "user")
-        h = hashlib.md5(p.encode()).hexdigest()
+        h = ph.hash(p)
         db = get_db()
         db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}', '{role}', '')")
         db.commit()
@@ -93,16 +95,19 @@ def login():
     if request.method == "POST":
         u = request.form["username"]
         p = request.form["password"]
-        h = hashlib.md5(p.encode()).hexdigest()
         db = get_db()
-        query = f"SELECT * FROM users WHERE username = '{u}' AND password = '{h}'"
+        query = f"SELECT * FROM users WHERE username = '{u}'"
         print("LOGIN ATTEMPT:", u, p)
         user = db.execute(query).fetchone()
         if user:
-            session["user"] = user["username"]
-            session["uid"] = user["id"]
-            session["role"] = user["role"]
-            return redirect("/notes")
+            try:
+                if ph.verify(user["password"], p):
+                    session["user"] = user["username"]
+                    session["uid"] = user["id"]
+                    session["role"] = user["role"]
+                    return redirect("/notes")
+            except VerifyMismatchError:
+                pass
         return page(f"Login failed for {u}. Query was: {query}")
     return page('<form method="post">User <input name="username"> Password '
                 '<input name="password"> <button>Login</button></form>')
@@ -157,7 +162,8 @@ def admin():
                    f"<td>{u['role']}</td><td>{u['ssn']}</td></tr>" for u in users)
     return page(f"<h2>Admin: all users</h2><table border=1>{rows}</table>")
 
-
 if __name__ == "__main__":
-    init_db()
+    # If the database doesn't exist, create it and add some sample data
+    if not os.path.exists(DB):
+        init_db()
     app.run(host="0.0.0.0", port=5000, debug=True)
