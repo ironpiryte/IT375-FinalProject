@@ -5,18 +5,29 @@ SecureNotes: a tiny notes app with users and an admin.
 WARNING: This application contains deliberate security flaws for teaching.
 Run it only on your own computer (localhost). Never deploy it or put real data in it.
 Your job in Track B: find the problems, fix them, and document what you did.
-(Milestone 2: AuthN, Argon2id & RBAC)
+(Milestone 2: Auth, Argon2id & RBAC)
 """
 # 2.1 Add imports to start using hash and salt for password storage.
 # 2.2 Paramaterize SQL queries to prevent SQL injection. add UNIQUE constraint to username column in users table.
+# 2.3 Add Session hardening and env Secret Key
 import os
+import secrets
+import sqlite3
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-import sqlite3
+from datetime import timedelta
+from dotenv import load_dotenv
 from flask import Flask, request, session, redirect, render_template_string, g
 
 app = Flask(__name__)
-app.secret_key = "secret123"
+load_dotenv()
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=os.environ.get("FLASK_COOKIE_SECURE", "false").lower() == "true",
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+)
 DB = "securenotes.db"
 ph = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=4)
 
@@ -101,7 +112,7 @@ def register():
             db.commit()
 
         except sqlite3.IntegrityError:
-            return page("Username already exists.")
+            return page("<p>Unable to complete registration. Please try again with different details.</p>"), 401
 
         return redirect("/login")
     
@@ -116,13 +127,15 @@ def login():
         u = request.form["username"]
         p = request.form["password"]
         db = get_db()
-        print("LOGIN ATTEMPT:", u, p)
         user = db.execute(
                 "SELECT * FROM users WHERE username = ?", (u,)
             ).fetchone()
         if user:
             try:
+                # Remove print("LOGIN ATTEMPT:", u, p) to avoid logging sensitive information / clear and rotate session
                 if ph.verify(user["password"], p):
+                    session.clear()  # Clear the session to prevent session fixation attacks
+                    session.permanent = True  # Make the session permanent to respect the configured lifetime
                     session["user"] = user["username"]
                     session["uid"] = user["id"]
                     session["role"] = user["role"]
