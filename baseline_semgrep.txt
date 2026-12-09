@@ -1,0 +1,311 @@
+                    
+                    
+┌──────────────────┐
+│ 29 Code Findings │
+└──────────────────┘
+                         
+  [36m[22m[24m  app.py[0m
+    ❯❱ [1mpython.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected MD5 hash algorithm which is considered insecure. MD5 is not collision resistant and is
+          therefore not suitable as a cryptographic signature. Use SHA256 or SHA3 instead.               
+          Details: https://sg.run/vYrY                                                                   
+                                                                                                         
+           43┆ md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
+   
+    ❯❱ [1mpython.flask.security.audit.render-template-string.render-template-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Found a template created with string formatting. This is susceptible to server-side template
+          injection and cross-site scripting attacks.                                                 
+          Details: https://sg.run/8yjE                                                                
+                                                                                                      
+           66┆ return render_template_string(PAGE, body=body)
+   
+    ❯❱ [1mpython.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and
+          therefore protected information could be leaked. Instead, use django's QuerySets, which are built   
+          with query parameterization and therefore not vulnerable to sql injection. For example, you could   
+          use `Entry.objects.filter(date=2006)`.                                                              
+          Details: https://sg.run/qx7y                                                                        
+                                                                                                              
+           77┆ u = request.form["username"]
+           78┆ p = request.form["password"]
+           79┆ role = request.form.get("role", "user")
+           80┆ h = hashlib.md5(p.encode()).hexdigest()
+           81┆ db = get_db()
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+            ⋮┆----------------------------------------
+           79┆ role = request.form.get("role", "user")
+           80┆ h = hashlib.md5(p.encode()).hexdigest()
+           81┆ db = get_db()
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+   
+    ❯❱ [1mpython.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected MD5 hash algorithm which is considered insecure. MD5 is not collision resistant and is
+          therefore not suitable as a cryptographic signature. Use SHA256 or SHA3 instead.               
+          Details: https://sg.run/vYrY                                                                   
+                                                                                                         
+           80┆ h = hashlib.md5(p.encode()).hexdigest()
+   
+    ❯❱ [1mpython.lang.security.audit.formatted-sql-query.formatted-sql-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected possible formatted SQL query. Use parameterized queries instead.
+          Details: https://sg.run/EkWw                                             
+                                                                                   
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+   
+   ❯❯❱ [1mpython.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL
+          Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy      
+          provides TextualSQL to easily used prepared statement with named parameters. For complex SQL        
+          composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy   
+          ORM will be a better option.                                                                        
+          Details: https://sg.run/2b1L                                                                        
+                                                                                                              
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+   
+   ❯❯❱ [1mpython.django.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using the Django object-   
+          relational mappers (ORM) instead of raw SQL queries.                                              
+          Details: https://sg.run/PbZp                                                                      
+                                                                                                            
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+   
+   ❯❯❱ [1mpython.flask.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using an object-relational 
+          mapper (ORM) such as SQLAlchemy which will protect your queries.                                  
+          Details: https://sg.run/JxZj                                                                      
+                                                                                                            
+           82┆ db.execute(f"INSERT INTO users (username, password, role, ssn) VALUES ('{u}', '{h}',
+               '{role}', '')")                                                                     
+   
+    ❯❱ [1mpython.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and
+          therefore protected information could be leaked. Instead, use django's QuerySets, which are built   
+          with query parameterization and therefore not vulnerable to sql injection. For example, you could   
+          use `Entry.objects.filter(date=2006)`.                                                              
+          Details: https://sg.run/qx7y                                                                        
+                                                                                                              
+           93┆ u = request.form["username"]
+           94┆ p = request.form["password"]
+           95┆ h = hashlib.md5(p.encode()).hexdigest()
+           96┆ db = get_db()
+           97┆ query = f"SELECT * FROM users WHERE username = '{u}' AND password = '{h}'"
+           98┆ print("LOGIN ATTEMPT:", u, p)
+           99┆ user = db.execute(query).fetchone()
+   
+    ❯❱ [1mpython.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected MD5 hash algorithm which is considered insecure. MD5 is not collision resistant and is
+          therefore not suitable as a cryptographic signature. Use SHA256 or SHA3 instead.               
+          Details: https://sg.run/vYrY                                                                   
+                                                                                                         
+           95┆ h = hashlib.md5(p.encode()).hexdigest()
+   
+   ❯❯❱ [1mpython.django.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using the Django object-   
+          relational mappers (ORM) instead of raw SQL queries.                                              
+          Details: https://sg.run/PbZp                                                                      
+                                                                                                            
+           97┆ query = f"SELECT * FROM users WHERE username = '{u}' AND password = '{h}'"
+   
+   ❯❯❱ [1mpython.flask.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using an object-relational 
+          mapper (ORM) such as SQLAlchemy which will protect your queries.                                  
+          Details: https://sg.run/JxZj                                                                      
+                                                                                                            
+           97┆ query = f"SELECT * FROM users WHERE username = '{u}' AND password = '{h}'"
+   
+    ❯❱ [1mpython.lang.security.audit.formatted-sql-query.formatted-sql-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected possible formatted SQL query. Use parameterized queries instead.
+          Details: https://sg.run/EkWw                                             
+                                                                                   
+           99┆ user = db.execute(query).fetchone()
+   
+   ❯❯❱ [1mpython.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL
+          Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy      
+          provides TextualSQL to easily used prepared statement with named parameters. For complex SQL        
+          composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy   
+          ORM will be a better option.                                                                        
+          Details: https://sg.run/2b1L                                                                        
+                                                                                                              
+           99┆ user = db.execute(query).fetchone()
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          137┆ return page(f"<h2>{r['title']}</h2><p>{r['body']}</p>")
+   
+    ❯❱ [1mpython.django.security.injection.sql.sql-injection-using-db-cursor-execute.sql-injection-db-cursor-execute[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          User-controlled data from a request is passed to 'execute()'. This could lead to a SQL injection and
+          therefore protected information could be leaked. Instead, use django's QuerySets, which are built   
+          with query parameterization and therefore not vulnerable to sql injection. For example, you could   
+          use `Entry.objects.filter(date=2006)`.                                                              
+          Details: https://sg.run/qx7y                                                                        
+                                                                                                              
+          142┆ q = request.args.get("q", "")
+          143┆ results = ""
+          144┆ if q:
+          145┆     rows = get_db().execute(
+          146┆         f"SELECT title FROM notes WHERE title LIKE '%{q}%'").fetchall()
+          147┆     results = "".join(f"<li>{r['title']}</li>" for r in rows)
+          148┆     results = f"<p>Results for {q}:</p><ul>{results}</ul>"
+   
+    ❯❱ [1mpython.lang.security.audit.formatted-sql-query.formatted-sql-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected possible formatted SQL query. Use parameterized queries instead.
+          Details: https://sg.run/EkWw                                             
+                                                                                   
+          145┆ rows = get_db().execute(
+          146┆     f"SELECT title FROM notes WHERE title LIKE '%{q}%'").fetchall()
+   
+   ❯❯❱ [1mpython.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL
+          Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy      
+          provides TextualSQL to easily used prepared statement with named parameters. For complex SQL        
+          composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy   
+          ORM will be a better option.                                                                        
+          Details: https://sg.run/2b1L                                                                        
+                                                                                                              
+          145┆ rows = get_db().execute(
+          146┆     f"SELECT title FROM notes WHERE title LIKE '%{q}%'").fetchall()
+   
+   ❯❯❱ [1mpython.django.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using the Django object-   
+          relational mappers (ORM) instead of raw SQL queries.                                              
+          Details: https://sg.run/PbZp                                                                      
+                                                                                                            
+          146┆ f"SELECT title FROM notes WHERE title LIKE '%{q}%'").fetchall()
+   
+   ❯❯❱ [1mpython.flask.security.injection.tainted-sql-string.tainted-sql-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input used to manually construct a SQL string. This is usually bad practice because 
+          manual construction could accidentally result in a SQL injection. An attacker could use a SQL     
+          injection to steal or modify contents of the database. Instead, use a parameterized query which is
+          available by default in most database engines. Alternatively, consider using an object-relational 
+          mapper (ORM) such as SQLAlchemy which will protect your queries.                                  
+          Details: https://sg.run/JxZj                                                                      
+                                                                                                            
+          146┆ f"SELECT title FROM notes WHERE title LIKE '%{q}%'").fetchall()
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          147┆ results = "".join(f"<li>{r['title']}</li>" for r in rows)
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          147┆ results = "".join(f"<li>{r['title']}</li>" for r in rows)
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          148┆ results = f"<p>Results for {q}:</p><ul>{results}</ul>"
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          148┆ results = f"<p>Results for {q}:</p><ul>{results}</ul>"
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          149┆ return page('<form>Search <input name="q"><button>Go</button></form>' + results)
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          149┆ return page('<form>Search <input name="q"><button>Go</button></form>' + results)
+   
+    ❯❱ [1mpython.flask.security.audit.app-run-param-config.avoid_app_run_with_bad_host[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Running flask app with host 0.0.0.0 could expose the server publicly.
+          Details: https://sg.run/eLby                                         
+                                                                               
+          162┆ app.run(host="0.0.0.0", port=5000, debug=True)
+   
+    ❯❱ [1mpython.flask.security.audit.debug-enabled.debug-enabled[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will   
+          leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug'
+          using system environment variables.                                                                 
+          Details: https://sg.run/dKrd                                                                        
+                                                                                                              
+          162┆ app.run(host="0.0.0.0", port=5000, debug=True)
