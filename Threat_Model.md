@@ -3,9 +3,9 @@
 ## 1. CIA Triad Classification
 
 * **Most Sensitive Assets:** User Social Security Numbers (`users.ssn`), user credentials (`users.password`), and private notes (e.g., Admin's backup code).
-* **Primary Property — Confidentiality:** Unauthorized disclosure of SSNs or private notes causes irreversible privacy and identity-theft harm, and leaked credentials compromise the entire account.
-* **Secondary Property — Integrity:** Preventing unauthorized modification of user roles (e.g., escalating to `admin`), note contents, and audit logs is essential to keep access control trustworthy.
-* **Tertiary Property — Availability:** As a small local/personal notes application, brief downtime is inconvenient but far less damaging than a breach of SSNs or private notes.
+* **Primary Property - Confidentiality:** Unauthorized disclosure of SSNs or private notes causes irreversible privacy and identity-theft harm, and leaked credentials compromise the entire account.
+* **Secondary Property - Integrity:** Preventing unauthorized modification of user roles (e.g., escalating to `admin`), note contents, and audit logs is essential to keep access control trustworthy.
+* **Tertiary Property - Availability:** As a small local/personal notes application, brief downtime is inconvenient but far less damaging than a breach of SSNs or private notes.
 
 ## 2. Trust Boundaries
 
