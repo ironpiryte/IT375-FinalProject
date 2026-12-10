@@ -223,11 +223,17 @@ def search():
     if q:
         # Scope query to owner_id; return 404 (not 403) so existence of other notes isn't leaked
         rows = get_db().execute(
-                "SELECT title FROM notes WHERE title LIKE ? AND owner_id = ?",
+                "SELECT id, title FROM notes WHERE title LIKE ? AND owner_id = ?",
                 (f"%{q}%", session["uid"]),
             ).fetchall()
-        results = "".join(f"<li>{r['title']}</li>" for r in rows)
-        results = f"<p>Results for {q}:</p><ul>{results}</ul>"
+        if rows:
+            items = "".join(
+                f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows
+            )
+            results = f"<p>Results for {q}:</p><ul>{items}</ul>"
+        else:
+            results = f"<p>No notes found matching {q}.</p>"
+
     return page('<form>Search <label for="q">Query</label> <input id="q" name="q"><button>Go</button></form>' + results)
 
 
