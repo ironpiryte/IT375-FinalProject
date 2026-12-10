@@ -11,6 +11,7 @@ Your job in Track B: find the problems, fix them, and document what you did.
 # 2.2 Paramaterize SQL queries to prevent SQL injection. add UNIQUE constraint to username column in users table.
 # 2.3 Add Session hardening and env Secret Key
 # 2.4 Add RBAC, Ownership scopeing and checks, prevent privilege escalation.
+# 2.5 Added labels to input fields, clarified input types, and removed hidden types inputs. 
 import os
 import secrets
 import sqlite3
@@ -144,8 +145,8 @@ def register():
 
         return redirect("/login")
     
-    return page('<form method="post">User <input name="username"> Password '
-                '<input name="password"> <input type="hidden" name="role" value="user">'
+    return page('<form method="post">User <label for="username">Username</label> <input id="username" name="username"> Password '
+                '<label for="password">Password</label> <input id="password" type="password" name="password">'
                 '<button>Register</button></form>')
 
 
@@ -172,8 +173,8 @@ def login():
                 pass
          # Return 401 Unauthorized for failed login attempts, without confirming whether the username exists or not, to prevent user enumeration.
         return page("<p>Invalid username or password.</p>"), 401
-    return page('<form method="post">User <input name="username"> Password '
-                '<input name="password"> <button>Login</button></form>')
+    return page('<form method="post">User <label for="username">Username</label> <input id="username" name="username"> Password '
+                '<label for="password">Password</label> <input id="password" type="password" name="password"> <button>Login</button></form>')
 
 
 @app.route("/logout")
@@ -194,7 +195,7 @@ def notes():
         db.commit()
     rows = db.execute("SELECT * FROM notes WHERE owner_id = ?", (session["uid"],)).fetchall()
     items = "".join(f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows)
-    form = ('<form method="post">Title <input name="title"> Body <input name="body">'
+    form = ('<form method="post">Title <label for="title">Title</label> <input id="title" name="title"> Body <label for="body">Body</label> <input id="body" name="body">'
             '<button>Add note</button></form>')
     return page(f"<h2>My notes</h2><ul>{items}</ul>{form}")
 
@@ -227,7 +228,7 @@ def search():
             ).fetchall()
         results = "".join(f"<li>{r['title']}</li>" for r in rows)
         results = f"<p>Results for {q}:</p><ul>{results}</ul>"
-    return page('<form>Search <input name="q"><button>Go</button></form>' + results)
+    return page('<form>Search <label for="q">Query</label> <input id="q" name="q"><button>Go</button></form>' + results)
 
 
 @app.route("/admin")
