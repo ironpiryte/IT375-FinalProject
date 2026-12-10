@@ -145,7 +145,7 @@ def register():
 
         return redirect("/login")
     
-    return page('<form method="post">User <label for="username">Username</label> <input id="username" name="username"> Password '
+    return page('<form method="post"> <label for="username">Username</label> <input id="username" name="username"> '
                 '<label for="password">Password</label> <input id="password" type="password" name="password">'
                 '<button>Register</button></form>')
 
@@ -173,7 +173,7 @@ def login():
                 pass
          # Return 401 Unauthorized for failed login attempts, without confirming whether the username exists or not, to prevent user enumeration.
         return page("<p>Invalid username or password.</p>"), 401
-    return page('<form method="post">User <label for="username">Username</label> <input id="username" name="username"> Password '
+    return page('<form method="post"> <label for="username">Username</label> <input id="username" name="username"> '
                 '<label for="password">Password</label> <input id="password" type="password" name="password"> <button>Login</button></form>')
 
 
@@ -195,7 +195,7 @@ def notes():
         db.commit()
     rows = db.execute("SELECT * FROM notes WHERE owner_id = ?", (session["uid"],)).fetchall()
     items = "".join(f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows)
-    form = ('<form method="post">Title <label for="title">Title</label> <input id="title" name="title"> Body <label for="body">Body</label> <input id="body" name="body">'
+    form = ('<form method="post"> <label for="title">Title</label> <input id="title" name="title"> <label for="body">Body</label> <input id="body" name="body">'
             '<button>Add note</button></form>')
     return page(f"<h2>My notes</h2><ul>{items}</ul>{form}")
 
