@@ -5,20 +5,24 @@ SecureNotes: a tiny notes app with users and an admin.
 WARNING: This application contains deliberate security flaws for teaching.
 Run it only on your own computer (localhost). Never deploy it or put real data in it.
 Your job in Track B: find the problems, fix them, and document what you did.
-(Milestone 2: Auth, Argon2id & RBAC)
 """
 # 2.1 Add imports to start using hash and salt for password storage.
 # 2.2 Paramaterize SQL queries to prevent SQL injection. add UNIQUE constraint to username column in users table.
 # 2.3 Add Session hardening and env Secret Key
 # 2.4 Add RBAC, Ownership scopeing and checks, prevent privilege escalation.
 # 2.5 Added labels to input fields, clarified input types, and removed hidden types inputs. 
+# 3.1 Jinja2 templates for HTML files, Fixed XSS protection, Fixed Auto-Escaping issues
+# 3.2 Server-side Input Validation and Added CSRF protection. 
+# 3.3 AES-GCM Encryption at Rest for SSNs
 import os
+import base64
 import hmac
 import re
 import secrets
 import sqlite3
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from datetime import timedelta
 from dotenv import load_dotenv
 from functools import wraps
@@ -36,6 +40,49 @@ app.config.update(
 DB = "securenotes.db"
 ph = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=4)
 
+
+def _load_aes_key() -> bytes:
+    """Load 256-bit AES key from DATA_ENCRYPTION_KEY env var (or generate ephemeral dev key)."""
+    raw = os.environ.get("DATA_ENCRYPTION_KEY")
+    if raw:
+        key = base64.b64decode(raw)
+        if len(key) != 32:
+            raise ValueError("DATA_ENCRYPTION_KEY must decode to exactly 32 bytes (256 bits).")
+        return key
+    return AESGCM.generate_key(bit_length=256)
+
+
+AES_KEY = _load_aes_key()
+aesgcm = AESGCM(AES_KEY)
+
+
+def encrypt_ssn(plaintext: str) -> str:
+    """Encrypt an SSN with AES-256-GCM using a fresh 12-byte nonce per record."""
+    if not plaintext:
+        return ""
+    nonce = os.urandom(12)
+    ciphertext = aesgcm.encrypt(nonce, plaintext.encode("utf-8"), None)
+    # Store nonce + ciphertext (which includes the GCM auth tag) as Base64 text
+    return base64.b64encode(nonce + ciphertext).decode("ascii")
+
+
+def decrypt_ssn(token: str) -> str:
+    """Decrypt a Base64-encoded nonce+ciphertext SSN token."""
+    if not token:
+        return ""
+    raw = base64.b64decode(token)
+    nonce, ciphertext = raw[:12], raw[12:]
+    return aesgcm.decrypt(nonce, ciphertext, None).decode("utf-8")
+
+
+def mask_ssn(ssn: str) -> str:
+    """Return only the last 4 digits of an SSN for display on the admin page."""
+    if not ssn:
+        return "—"
+    digits = ssn.replace("-", "")
+    return f"***-**-{digits[-4:]}" if len(digits) >= 4 else "***-**-****"
+
+
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(DB)
@@ -49,7 +96,7 @@ def close_db(exc):
     if db is not None:
         db.close()
 
-
+# updated so that seeded test accounts store encrypted SSNs.
 def init_db():
     db = sqlite3.connect(DB)
     db.executescript(
@@ -71,10 +118,14 @@ def init_db():
         );
         """
     )
-    db.execute("INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
-               ("admin", ph.hash("admin123"), "admin", "000-00-0001"))
-    db.execute("INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
-               ("alice", ph.hash("password1"), "user", "000-00-0002"))
+    db.execute(
+        "INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
+        ("admin", ph.hash("admin123"), "admin", encrypt_ssn("000-00-0001")),
+    )
+    db.execute(
+        "INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
+        ("alice", ph.hash("password1"), "user", encrypt_ssn("000-00-0002")),
+    )
     db.execute("INSERT INTO notes (owner_id, title, body) VALUES (2, 'Welcome', 'My first note')")
     db.execute("INSERT INTO notes (owner_id, title, body) VALUES (1, 'Admin only', 'Backup code: 7731')")
     db.commit()
@@ -303,11 +354,21 @@ def search():
     return render_template("search.html", q=q, rows=rows)
 
 
+# require admin page to decrypt and mask SSNs for display. 
 @app.route("/admin")
 @admin_required
 def admin():
     # Never select or display password hashes
-    users = get_db().execute("SELECT id, username, role, ssn FROM users").fetchall()
+    rows = get_db().execute("SELECT id, username, role, ssn FROM users").fetchall()
+    users = [
+        {
+            "id": u["id"],
+            "username": u["username"],
+            "role": u["role"],
+            "ssn": mask_ssn(decrypt_ssn(u["ssn"])),
+        }
+        for u in rows
+    ]
     return render_template("admin.html", users=users)
 
 if __name__ == "__main__":
