@@ -14,12 +14,16 @@ Your job in Track B: find the problems, fix them, and document what you did.
 # 3.1 Jinja2 templates for HTML files, Fixed XSS protection, Fixed Auto-Escaping issues
 # 3.2 Server-side Input Validation and Added CSRF protection. 
 # 3.3 AES-GCM Encryption at Rest for SSNs
+# 3.4 Error handling, structured logging, and server hardening.
 import os
 import base64
 import hmac
+import json
+import logging
 import re
 import secrets
 import sqlite3
+import uuid
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -37,6 +41,29 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
 )
+
+# Structured JSON security logger (Prevents CWE-117 log injection)
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+sec_logger = logging.getLogger("securenotes.security")
+
+def log_event(event: str, level: str = "INFO", **fields):
+    """Emit a structured JSON log entry; never pass passwords, tokens, or SSNs."""
+    payload = {
+        "event": event,
+        "level": level,
+        "remote_addr": request.remote_addr if request else None,
+        "path": request.path if request else None,
+        **fields,
+    }
+    msg = json.dumps(payload, default=str)
+    if level == "WARNING":
+        sec_logger.warning(msg)
+    elif level == "ERROR":
+        sec_logger.error(msg)
+    else:
+        sec_logger.info(msg)
+
+
 DB = "securenotes.db"
 ph = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=4)
 
@@ -147,6 +174,7 @@ def admin_required(f):
         if "uid" not in session:
             return redirect("/login")
         if session.get("role") != "admin":
+            log_event("authz_denied", level="WARNING", user=session.get("user"), required_role="admin")
             abort(403)
         return f(*args, **kwargs)
     return decorated
@@ -190,6 +218,7 @@ def enforce_csrf():
         session_token = session.get("csrf_token", "")
         form_token = request.form.get("csrf_token", "")
         if not session_token or not form_token or not hmac.compare_digest(session_token, form_token):
+            log_event("csrf_validation_failed", level="WARNING", user=session.get("user"))
             abort(400)
 
 
@@ -276,9 +305,11 @@ def login():
                     session["uid"] = user["id"]
                     session["role"] = user["role"]
                     session["csrf_token"] = secrets.token_hex(32)  # Rotate CSRF token on login
+                    log_event("login_success", user=user["username"], role=user["role"])
                     return redirect("/notes")
             except VerifyMismatchError:
                 pass
+        log_event("login_failed", level="WARNING", attempted_user=u)
         return render_template("login.html", error="Invalid username or password."), 401
     return render_template("login.html")
 
@@ -327,6 +358,7 @@ def note(note_id):
         (note_id, session["uid"]),
     ).fetchone()
     if r is None:
+        log_event("note_not_found_or_unauthorized", level="WARNING", user=session.get("user"), note_id=note_id)
         abort(404)
     return render_template("note.html", note=r)
 
@@ -369,10 +401,54 @@ def admin():
         }
         for u in rows
     ]
+    log_event("admin_users_viewed", user=session.get("user"))
     return render_template("admin.html", users=users)
+
+
+@app.errorhandler(400)
+def handle_400(exc):
+    return render_template("error.html", title="400 Bad Request",
+                           message="The request could not be processed."), 400
+
+
+@app.errorhandler(403)
+def handle_403(exc):
+    return render_template("error.html", title="403 Forbidden",
+                           message="You do not have permission to access this resource."), 403
+
+
+@app.errorhandler(404)
+def handle_404(exc):
+    return render_template("error.html", title="404 Not Found",
+                           message="The requested resource could not be found."), 404
+
+
+@app.errorhandler(405)
+def handle_405(exc):
+    return render_template("error.html", title="405 Method Not Allowed",
+                           message="That request method is not allowed for this page."), 405
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(exc):
+    """Fail securely: log full traceback server-side, return generic message + ref ID."""
+    req_id = uuid.uuid4().hex[:12]
+    sec_logger.exception(json.dumps({
+        "event": "unhandled_exception",
+        "level": "ERROR",
+        "req_id": req_id,
+        "path": request.path,
+    }))
+    return render_template(
+        "error.html",
+        title="500 Internal Server Error",
+        message="Something went wrong. Please try again later.",
+        req_id=req_id,
+    ), 500
+
 
 if __name__ == "__main__":
     # If the database doesn't exist, create it and add some sample data
     if not os.path.exists(DB):
         init_db()
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)  # Never run with debug=True in production; it exposes secrets and code
