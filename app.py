@@ -13,6 +13,8 @@ Your job in Track B: find the problems, fix them, and document what you did.
 # 2.4 Add RBAC, Ownership scopeing and checks, prevent privilege escalation.
 # 2.5 Added labels to input fields, clarified input types, and removed hidden types inputs. 
 import os
+import hmac
+import re
 import secrets
 import sqlite3
 from argon2 import PasswordHasher
@@ -99,6 +101,47 @@ def admin_required(f):
     return decorated
 
 
+# Allowlist validation rules (Week 3) & NIST SP 800-63B password policy (Week 4)
+# Allowlist regex for usernames: must be 3 to 32 characters long and contain
+# only ASCII letters (A-Z, a-z), digits (0-9), underscores (_), dots (.), or hyphens (-).
+# Rejects spaces, quotes, HTML/script tags, and other special characters.
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+MIN_PASSWORD_LEN = 15
+MAX_PASSWORD_LEN = 128
+MAX_TITLE_LEN = 120
+MAX_BODY_LEN = 5000
+MAX_SEARCH_LEN = 100
+
+COMMON_PASSWORDS = {
+    "password", "password1", "password123", "password1234567",
+    "123456789012345", "qwertyuiopasdfg", "letmein12345678",
+    "admin123", "welcome12345678", "iloveyou1234567",
+}
+
+
+def get_csrf_token():
+    """Return the current session's CSRF token, creating one if needed."""
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+    return session["csrf_token"]
+
+
+@app.context_processor
+def inject_csrf_token():
+    """Make csrf_token() available in every Jinja2 template automatically."""
+    return {"csrf_token": get_csrf_token}
+
+
+@app.before_request
+def enforce_csrf():
+    """Validate the CSRF token on all state-changing POST requests."""
+    if request.method == "POST":
+        session_token = session.get("csrf_token", "")
+        form_token = request.form.get("csrf_token", "")
+        if not session_token or not form_token or not hmac.compare_digest(session_token, form_token):
+            abort(400)
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -106,23 +149,49 @@ def index():
 # Prevent vertical privilege escalation by ensuring that users can only access their own notes 
 # and not those of other users. Implement role-based access control (RBAC) to restrict access 
 # to certain routes based on user roles (e.g., admin vs. regular user).
-# admins should be able to create other admin users with in the app, but regular users should 
-# not be able to escalate their privileges to admin.
+# Admins should be able to create other admin users with in the app (Development of this feature 
+# will be implemented later), but regular users should not be able to escalate their privileges to admin.
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        u = request.form["username"]
-        p = request.form["password"]
+        u = request.form.get("username", "").strip()
+        p = request.form.get("password", "")
+
+        # Server-side allowlist validation
+        if not USERNAME_RE.match(u):
+            return (
+                render_template(
+                    "register.html",
+                    error="Username must be 3–32 characters (letters, numbers, _, ., - only).",
+                ),
+                400,
+            )
+        if len(p) < MIN_PASSWORD_LEN or len(p) > MAX_PASSWORD_LEN:
+            return (
+                render_template(
+                    "register.html",
+                    error=f"Password must be between {MIN_PASSWORD_LEN} and {MAX_PASSWORD_LEN} characters.",
+                ),
+                400,
+            )
+        if p.lower() in COMMON_PASSWORDS:
+            return (
+                render_template(
+                    "register.html",
+                    error="That password is too common. Please choose a stronger passphrase.",
+                ),
+                400,
+            )
+
         role = "user"  # Enforced server-side; ignores any client-supplied role
         h = ph.hash(p)
         db = get_db()
         try:
             db.execute(
-                "INSERT INTO users (username, password, role, ssn) VALUES (?,?,?,?)",
+                "INSERT INTO users (username, password, role, ssn) VALUES (?, ?, ?, ?)",
                 (u, h, role, ""),
             )
             db.commit()
-
         except sqlite3.IntegrityError:
             return (
                 render_template(
@@ -132,54 +201,68 @@ def register():
                 400,
             )
         return redirect("/login")
-    
     return render_template("register.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        u = request.form["username"]
-        p = request.form["password"]
+        u = request.form.get("username", "").strip()
+        p = request.form.get("password", "")
+
+        # Reject empty or oversized inputs before touching DB/Argon2
+        if not u or not p or len(u) > 32 or len(p) > MAX_PASSWORD_LEN:
+            return render_template("login.html", error="Invalid username or password."), 401
+
         db = get_db()
-        user = db.execute(
-                "SELECT * FROM users WHERE username = ?", (u,)
-            ).fetchone()
+        user = db.execute("SELECT * FROM users WHERE username = ?", (u,)).fetchone()
         if user:
             try:
-                # Remove print("LOGIN ATTEMPT:", u, p) to avoid logging sensitive information / clear and rotate session
                 if ph.verify(user["password"], p):
-                    session.clear()  # Clear the session to prevent session fixation attacks
-                    session.permanent = True  # Make the session permanent to respect the configured lifetime
+                    session.clear()
+                    session.permanent = True
                     session["user"] = user["username"]
                     session["uid"] = user["id"]
                     session["role"] = user["role"]
+                    session["csrf_token"] = secrets.token_hex(32)  # Rotate CSRF token on login
                     return redirect("/notes")
             except VerifyMismatchError:
                 pass
-         # Return 401 Unauthorized for failed login attempts, without confirming whether the username exists or not, to prevent user enumeration.
         return render_template("login.html", error="Invalid username or password."), 401
     return render_template("login.html")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
+@login_required
 def logout():
     session.clear()
     return redirect("/")
 
-# Enforce ownership checks to ensure that users can only view and manage their own notes.
+
 @app.route("/notes", methods=["GET", "POST"])
 @login_required
 def notes():
-    if "uid" not in session:
-        return redirect("/login")
     db = get_db()
+    error = None
     if request.method == "POST":
-        db.execute("INSERT INTO notes (owner_id, title, body) VALUES (?,?,?)",
-                   (session["uid"], request.form["title"], request.form["body"]))
-        db.commit()
-    rows = db.execute("SELECT * FROM notes WHERE owner_id = ?", (session["uid"],)).fetchall()
-    return render_template("notes.html", notes=rows)
+        title = request.form.get("title", "").strip()
+        body = request.form.get("body", "").strip()
+        if not title or len(title) > MAX_TITLE_LEN:
+            error = f"Title is required and must be {MAX_TITLE_LEN} characters or fewer."
+        elif not body or len(body) > MAX_BODY_LEN:
+            error = f"Body is required and must be {MAX_BODY_LEN} characters or fewer."
+        else:
+            db.execute(
+                "INSERT INTO notes (owner_id, title, body) VALUES (?,?,?)",
+                (session["uid"], title, body),
+            )
+            db.commit()
+            return redirect("/notes")
+
+    rows = db.execute(
+        "SELECT id, title FROM notes WHERE owner_id = ?", (session["uid"],)
+    ).fetchall()
+    return render_template("notes.html", notes=rows, error=error), (400 if error else 200)
 
 
 @app.route("/note/<int:note_id>")
@@ -200,16 +283,23 @@ def note(note_id):
 @app.route("/search")
 @login_required
 def search():
-    q = request.args.get("q", "")
-    results = ""
+    q = request.args.get("q", "").strip()
+    if len(q) > MAX_SEARCH_LEN:
+        return (
+            render_template(
+                "search.html",
+                q="",
+                rows=[],
+                error=f"Search query must be {MAX_SEARCH_LEN} characters or fewer.",
+            ),
+            400,
+        )
+    rows = []
     if q:
-        # Scope query to owner_id; return 404 (not 403) so existence of other notes isn't leaked
         rows = get_db().execute(
-                "SELECT id, title FROM notes WHERE title LIKE ? AND owner_id = ?",
-                (f"%{q}%", session["uid"]),
-            ).fetchall()
-    else:
-        rows = []
+            "SELECT id, title FROM notes WHERE owner_id = ? AND title LIKE ?",
+            (session["uid"], f"%{q}%"),
+        ).fetchall()
     return render_template("search.html", q=q, rows=rows)
 
 

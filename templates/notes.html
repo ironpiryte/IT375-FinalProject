@@ -13,6 +13,7 @@
 
   <h3>Add a note</h3>
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="title">Title</label>
     <input id="title" name="title" required>
     <label for="body">Body</label>

@@ -14,7 +14,10 @@
       {% if session.get('role') == 'admin' %}
         <a href="/admin">Admin</a> |
       {% endif %}
-      <a href="/logout">Logout</a>
+      <form method="post" action="/logout" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Logout</button>
+      </form>
     {% else %}
       <a href="/login">Login</a> |
       <a href="/register">Register</a>
