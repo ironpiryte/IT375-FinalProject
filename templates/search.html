@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Search My Notes</h2>
+  <form method="get">
+    <label for="q">Search</label>
+    <input id="q" name="q" value="{{ q }}">
+    <button type="submit">Go</button>
+  </form>
+
+  {% if q %}
+    {% if rows %}
+      <p>Results for "{{ q }}":</p>
+      <ul>
+        {% for r in rows %}
+          <li><a href="/note/{{ r['id'] }}">{{ r['title'] }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No notes found matching "{{ q }}".</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,131 @@
+ ** To Remove `ESC[` characters see README line 58 **                   
+                    
+┌──────────────────┐
+│ 12 Code Findings │
+└──────────────────┘
+                         
+  [36m[22m[24m  app.py[0m
+    ❯❱ [1mpython.flask.security.audit.render-template-string.render-template-string[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Found a template created with string formatting. This is susceptible to server-side template
+          injection and cross-site scripting attacks.                                                 
+          Details: https://sg.run/8yjE                                                                
+                                                                                                      
+          116┆ return render_template_string(PAGE, body=body)
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          215┆ return page(f"<h2>{r['title']}</h2><p>{r['body']}</p>")
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          231┆ f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          231┆ f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          233┆ results = f"<p>Results for {q}:</p><ul>{items}</ul>"
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          233┆ results = f"<p>Results for {q}:</p><ul>{items}</ul>"
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          235┆ results = f"<p>No notes found matching {q}.</p>"
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          235┆ results = f"<p>No notes found matching {q}.</p>"
+   
+    ❯❱ [1mpython.django.security.injection.raw-html-format.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`django.shortcuts.render`) which will safely render HTML instead.                                 
+          Details: https://sg.run/oYj1                                                                       
+                                                                                                             
+          237┆ return page('<form>Search <label for="q">Query</label> <input id="q"
+               name="q"><button>Go</button></form>' + results)                     
+   
+    ❯❱ [1mpython.flask.security.injection.raw-html-concat.raw-html-format[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected user input flowing into a manually constructed HTML string. You may be accidentally       
+          bypassing secure methods of rendering HTML by manually constructing HTML and this could create a   
+          cross-site scripting vulnerability, which could let attackers steal sensitive user data. To be sure
+          this is safe, check that the HTML is rendered safely. Otherwise, use templates                     
+          (`flask.render_template`) which will safely render HTML instead.                                   
+          Details: https://sg.run/Pb7e                                                                       
+                                                                                                             
+          237┆ return page('<form>Search <label for="q">Query</label> <input id="q"
+               name="q"><button>Go</button></form>' + results)                     
+   
+    ❯❱ [1mpython.flask.security.audit.app-run-param-config.avoid_app_run_with_bad_host[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Running flask app with host 0.0.0.0 could expose the server publicly.
+          Details: https://sg.run/eLby                                         
+                                                                               
+          257┆ app.run(host="0.0.0.0", port=5000, debug=True)
+   
+    ❯❱ [1mpython.flask.security.audit.debug-enabled.debug-enabled[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Detected Flask app with debug=True. Do not deploy to production with this flag enabled as it will   
+          leak sensitive information. Instead, consider using Flask configuration variables or setting 'debug'
+          using system environment variables.                                                                 
+          Details: https://sg.run/dKrd                                                                        
+                                                                                                              
+          257┆ app.run(host="0.0.0.0", port=5000, debug=True)

@@ -20,7 +20,7 @@ from argon2.exceptions import VerifyMismatchError
 from datetime import timedelta
 from dotenv import load_dotenv
 from functools import wraps
-from flask import Flask, abort, request, session, redirect, render_template_string, g
+from flask import Flask, abort, request, session, redirect, render_template, g # milestone 3 starts using templates of html files.
 
 app = Flask(__name__)
 load_dotenv()
@@ -99,26 +99,9 @@ def admin_required(f):
     return decorated
 
 
-# Hide Admin link from non-admin users and prevent access to /admin route for non-admin users.
-PAGE = """
-<!doctype html><title>SecureNotes</title>
-<h1>SecureNotes</h1>
-<p>{% if session.get('user') %}Logged in as {{ session['user'] }} ({{ session['role'] }}) |
-<a href="/notes">My notes</a> | <a href="/search">Search</a> |
-{% if session.get('role') == 'admin' %}<a href="/admin">Admin</a> | {% endif %}
-<a href="/logout">Logout</a>
-{% else %}<a href="/login">Login</a> | <a href="/register">Register</a>{% endif %}</p><hr>
-{{ body|safe }}
-"""
-
-
-def page(body):
-    return render_template_string(PAGE, body=body)
-
-
 @app.route("/")
 def index():
-    return page("<p>Welcome to SecureNotes.</p>")
+    return render_template("index.html")
 
 # Prevent vertical privilege escalation by ensuring that users can only access their own notes 
 # and not those of other users. Implement role-based access control (RBAC) to restrict access 
@@ -141,13 +124,16 @@ def register():
             db.commit()
 
         except sqlite3.IntegrityError:
-            return page("<p>Unable to complete registration. Please try again with different details.</p>"), 401
-
+            return (
+                render_template(
+                    "register.html",
+                    error="Unable to complete registration. Please try again with different details.",
+                ),
+                400,
+            )
         return redirect("/login")
     
-    return page('<form method="post"> <label for="username">Username</label> <input id="username" name="username"> '
-                '<label for="password">Password</label> <input id="password" type="password" name="password">'
-                '<button>Register</button></form>')
+    return render_template("register.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -172,9 +158,8 @@ def login():
             except VerifyMismatchError:
                 pass
          # Return 401 Unauthorized for failed login attempts, without confirming whether the username exists or not, to prevent user enumeration.
-        return page("<p>Invalid username or password.</p>"), 401
-    return page('<form method="post"> <label for="username">Username</label> <input id="username" name="username"> '
-                '<label for="password">Password</label> <input id="password" type="password" name="password"> <button>Login</button></form>')
+        return render_template("login.html", error="Invalid username or password."), 401
+    return render_template("login.html")
 
 
 @app.route("/logout")
@@ -194,10 +179,7 @@ def notes():
                    (session["uid"], request.form["title"], request.form["body"]))
         db.commit()
     rows = db.execute("SELECT * FROM notes WHERE owner_id = ?", (session["uid"],)).fetchall()
-    items = "".join(f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows)
-    form = ('<form method="post"> <label for="title">Title</label> <input id="title" name="title"> <label for="body">Body</label> <input id="body" name="body">'
-            '<button>Add note</button></form>')
-    return page(f"<h2>My notes</h2><ul>{items}</ul>{form}")
+    return render_template("notes.html", notes=rows)
 
 
 @app.route("/note/<int:note_id>")
@@ -212,7 +194,7 @@ def note(note_id):
     ).fetchone()
     if r is None:
         abort(404)
-    return page(f"<h2>{r['title']}</h2><p>{r['body']}</p>")
+    return render_template("note.html", note=r)
 
 
 @app.route("/search")
@@ -226,15 +208,9 @@ def search():
                 "SELECT id, title FROM notes WHERE title LIKE ? AND owner_id = ?",
                 (f"%{q}%", session["uid"]),
             ).fetchall()
-        if rows:
-            items = "".join(
-                f"<li><a href='/note/{r['id']}'>{r['title']}</a></li>" for r in rows
-            )
-            results = f"<p>Results for {q}:</p><ul>{items}</ul>"
-        else:
-            results = f"<p>No notes found matching {q}.</p>"
-
-    return page('<form>Search <label for="q">Query</label> <input id="q" name="q"><button>Go</button></form>' + results)
+    else:
+        rows = []
+    return render_template("search.html", q=q, rows=rows)
 
 
 @app.route("/admin")
@@ -242,13 +218,7 @@ def search():
 def admin():
     # Never select or display password hashes
     users = get_db().execute("SELECT id, username, role, ssn FROM users").fetchall()
-    rows = "".join(f"<tr>\
-                        <td>{u['id']}</td>\
-                        <td>{u['username']}</td>\
-                        <td>{u['role']}</td>\
-                        <td>{u['ssn']}</td>\
-                    </tr>" for u in users)
-    return page(f"<h2>Admin: all users</h2><table border=1>{rows}</table>")
+    return render_template("admin.html", users=users)
 
 if __name__ == "__main__":
     # If the database doesn't exist, create it and add some sample data

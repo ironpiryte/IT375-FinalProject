@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SecureNotes</title>
+</head>
+<body>
+  <h1>SecureNotes</h1>
+  <p>
+    {% if session.get('user') %}
+      Logged in as {{ session['user'] }} ({{ session['role'] }}) |
+      <a href="/notes">My notes</a> |
+      <a href="/search">Search</a> |
+      {% if session.get('role') == 'admin' %}
+        <a href="/admin">Admin</a> |
+      {% endif %}
+      <a href="/logout">Logout</a>
+    {% else %}
+      <a href="/login">Login</a> |
+      <a href="/register">Register</a>
+    {% endif %}
+  </p>
+  <hr>
+  {% if error %}
+    <p><strong>{{ error }}</strong></p>
+  {% endif %}
+  {% block content %}{% endblock %}
+</body>
+</html>

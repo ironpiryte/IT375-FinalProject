@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>My notes</h2>
+  {% if notes %}
+    <ul>
+      {% for r in notes %}
+        <li><a href="/note/{{ r['id'] }}">{{ r['title'] }}</a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No notes yet.</p>
+  {% endif %}
+
+  <h3>Add a note</h3>
+  <form method="post">
+    <label for="title">Title</label>
+    <input id="title" name="title" required>
+    <label for="body">Body</label>
+    <input id="body" name="body" required>
+    <button type="submit">Add note</button>
+  </form>
+{% endblock %}

@@ -41,3 +41,22 @@ Your hardened app still has to meet the Final Project minimum requirements: two 
 Follow the Final Project document (Modules > Final Week > Final Project). Put your fixed code in your own GitHub repository, and list every vulnerability you found, how you found it, and how you fixed it in your report. Run a SAST or DAST scan (Week 9) and include the results. Do not upload `securenotes.db` or any real secrets to GitHub.
 
 You are not given a list of the vulnerabilities. Finding them is part of the assignment.
+
+
+## NOTES FROM RYAN REYNOLDS:
+## Viewing Semgrep Scan Reports
+
+The saved SAST report files (e.g., `baseline_semgrep.txt`, `milestone2_semgrep.txt`) preserve Semgrep's ANSI color formatting. Viewing them directly in GitHub's web interface or a plain text editor will display raw escape sequences (such as `[31m` or `ESC[1m`).
+
+To view these files with proper formatting and colors:
+
+* **Terminal (Linux / macOS / WSL):**
+  ```bash
+  cat baseline_semgrep.txt
+
+  ALTERNATIVELY: If you are in VS Code - 
+   * Install ANSI Colors extention
+   * Open one of the semgrep .txt files and activate it. (Mouse click any where inside, to place a cursor in the file.)
+   * Open Command Pallette - Ctrl+Shift+P
+   * In the search bar, after the > type ANSI and select ANSI Text: Open Preview
+   * The a new preview tab opens deisplaying Semgrep output with colored text and no `ESC[` characters.
