@@ -15,6 +15,7 @@ Your job in Track B: find the problems, fix them, and document what you did.
 # 3.2 Server-side Input Validation and Added CSRF protection. 
 # 3.3 AES-GCM Encryption at Rest for SSNs
 # 3.4 Error handling, structured logging, and server hardening.
+# 3.5 Fixed Security Misconfiguration and software Supply Chain Vulnerabilities.
 import os
 import base64
 import hmac
@@ -69,7 +70,7 @@ ph = PasswordHasher(memory_cost=65536, time_cost=3, parallelism=4)
 
 
 def _load_aes_key() -> bytes:
-    """Load 256-bit AES key from DATA_ENCRYPTION_KEY env var (or generate ephemeral dev key)."""
+    """Load 256-bit AES key from DATA_ENCRYPTION_KEY env var."""
     raw = os.environ.get("DATA_ENCRYPTION_KEY")
     if raw:
         key = base64.b64decode(raw)
@@ -221,6 +222,28 @@ def enforce_csrf():
             log_event("csrf_validation_failed", level="WARNING", user=session.get("user"))
             abort(400)
 
+
+@app.after_request
+def set_security_headers(response):
+    """Attach baseline browser security headers to every HTTP response."""
+    # Restrict scripts/resources to same-origin (blocks inline <script> as XSS backup layer)
+    # Allows inline style only for the logout form's display:inline layout
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+    # Prevent browsers from MIME-sniffing responses away from declared Content-Type
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # Prevent clickjacking by blocking the app from being embedded in iframes
+    response.headers["X-Frame-Options"] = "DENY"
+    # Prevent leaking internal URLs/query strings (like /search?q=...) in Referer headers
+    response.headers["Referrer-Policy"] = "no-referrer"
+    # Prevent caching sensitive pages (notes, admin) in browser history/proxies
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 @app.route("/")
 def index():
