@@ -8,7 +8,7 @@ and Static Application Security Testing (Semgrep).
 
 ### 1. Clone and Create a Virtual Environment
 git clone https://github.com/ironpiryte/IT375-FinalProject.git
-cd <your-repo-folder>
+cd IT375-FinalProject
 python -m venv .venv
 
 # Activate the virtual environment 
