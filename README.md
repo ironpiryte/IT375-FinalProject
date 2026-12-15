@@ -32,7 +32,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 python -c "import os, base64; print(base64.b64encode(os.urandom(32)).decode())"
 
    # The FLASK_COOKIE_SECURE key set to true manually
-FLASK_COOKIE_SECURE
+FLASK_COOKIE_SECURE=true
 
 ### 4. Run the Application
 python app.py (or the debug - play button in VS Code)
