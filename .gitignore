@@ -1,3 +1,4 @@
 .env
 securenotes.db
 .vscode/
+.venv/
