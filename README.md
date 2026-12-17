@@ -37,6 +37,11 @@ FLASK_COOKIE_SECURE=true
 ### 4. Run the Application
 python app.py (or the debug - play button in VS Code)
 
+# If you run this in WSL2 with a .venv going, you may need to run:
+flask run --host=0.0.0.0 --port=5000
+# This will give you a 'localhost' site and an IP address, use the IP address to visit the site
+# Example: * Running on http://172.28.45.134:5000 -> use this IP address in your browser to see the app
+
 # The server initializes securenotes.db on first run and binds to http://127.0.0.1:5000 with debug=False.
 ## Database Seeded with these test accounts (all data is made up, SSNs would normally not be presented,
 ## but in an effort to be transparent about the seeded data, it is conveyed here.)
